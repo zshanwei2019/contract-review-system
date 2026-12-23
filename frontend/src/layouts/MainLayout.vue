@@ -189,7 +189,12 @@ const getUnreadCount = async () => {
 const handleCommand = async (command: string) => {
   switch (command) {
     case 'profile': router.push('/profile'); break
-    case 'password': break
+    case 'password':
+      await router.push({
+        path: '/profile',
+        query: { focus: 'password', t: Date.now().toString(36) },
+      })
+      break
     case 'logout':
       await ElMessageBox.confirm('确定退出登录？', '提示', { type: 'warning' })
       userStore.logout()

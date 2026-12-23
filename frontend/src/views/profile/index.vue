@@ -1,6 +1,6 @@
 <template>
   <div class="profile">
-    <el-row :gutter="20">
+    <el-row class="password-row" :gutter="20">
       <!-- 左侧：个人信息 -->
       <el-col :span="14">
         <el-card shadow="hover">
@@ -22,17 +22,17 @@
 
       <!-- 右侧：修改密码 -->
       <el-col :span="10">
-        <el-card shadow="hover">
+        <el-card id="password-card" shadow="hover" :class="{ 'password-highlight': passwordHighlighted }">
           <template #header><span>修改密码</span></template>
           <el-form :model="pwdForm" :rules="pwdRules" ref="pwdFormRef" label-width="100px">
             <el-form-item label="当前密码" prop="old_password">
-              <el-input v-model="pwdForm.old_password" type="password" show-password placeholder="输入当前密码" />
+              <el-input ref="oldPasswordInputRef" v-model="pwdForm.old_password" type="password" show-password placeholder="输入当前密码" @keyup.enter="handleChangePassword" />
             </el-form-item>
             <el-form-item label="新密码" prop="new_password">
-              <el-input v-model="pwdForm.new_password" type="password" show-password placeholder="至少6位" />
+              <el-input v-model="pwdForm.new_password" type="password" show-password placeholder="至少6位" @keyup.enter="handleChangePassword" />
             </el-form-item>
             <el-form-item label="确认新密码" prop="confirm_password">
-              <el-input v-model="pwdForm.confirm_password" type="password" show-password placeholder="再次输入新密码" />
+              <el-input v-model="pwdForm.confirm_password" type="password" show-password placeholder="再次输入新密码" @keyup.enter="handleChangePassword" />
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="handleChangePassword" :loading="changing">确认修改</el-button>
@@ -65,13 +65,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules, type InputInstance } from 'element-plus'
 import request from '@/utils/request'
 import dayjs from 'dayjs'
 
 const userStore = useUserStore()
+const route = useRoute()
 const formatDate = (d: string) => dayjs(d).format('YYYY-MM-DD HH:mm')
 
 const roleLabels = computed(() => {
@@ -82,6 +84,9 @@ const roleLabels = computed(() => {
 
 // 修改密码
 const pwdFormRef = ref<FormInstance>()
+const oldPasswordInputRef = ref<InputInstance>()
+const passwordHighlighted = ref(false)
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
 const changing = ref(false)
 const pwdForm = reactive({ old_password: '', new_password: '', confirm_password: '' })
 const pwdRules: FormRules = {
@@ -129,10 +134,28 @@ const resetPwdForm = () => {
   pwdFormRef.value?.clearValidate()
 }
 
+const focusPasswordForm = async () => {
+  await nextTick()
+  document.getElementById('password-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  oldPasswordInputRef.value?.focus()
+  passwordHighlighted.value = true
+  if (highlightTimer) clearTimeout(highlightTimer)
+  highlightTimer = setTimeout(() => { passwordHighlighted.value = false }, 1800)
+}
+
+watch(() => route.query.t, () => {
+  if (route.query.focus === 'password') void focusPasswordForm()
+})
+
+onUnmounted(() => {
+  if (highlightTimer) clearTimeout(highlightTimer)
+})
+
 // 我的统计
 const myStats = reactive({ created: 0, pending: 0, approved: 0, signed: 0 })
 
 onMounted(async () => {
+  if (route.query.focus === 'password') await focusPasswordForm()
   try {
     const res = await request.get('/dashboard/stats')
     const s = res.data || res
@@ -146,4 +169,9 @@ onMounted(async () => {
 
 <style scoped>
 .profile { max-width: 1200px; margin: 0 auto; }
+.password-highlight { border-color: #409eff; box-shadow: 0 0 0 3px rgb(64 158 255 / 18%); }
+@media (max-width: 768px) {
+  .password-row :deep(.el-col) { max-width: 100%; flex: 0 0 100%; }
+  .password-row :deep(.el-col + .el-col) { margin-top: 16px; }
+}
 </style>
